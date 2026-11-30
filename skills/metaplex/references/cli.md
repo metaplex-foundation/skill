@@ -37,7 +37,7 @@ Topics: `config`, `toolbox`, `core`, `tm`, `cm`, `bg`, `agents`, `genesis`
 
 ## JSON Output (Agent Use)
 
-All commands support `--json` for structured machine-readable output:
+All commands support `--json` for structured machine-readable output (CLI v0.5.0+; on older versions `config get` and `toolbox template program|website` have no `--json`):
 
 ```bash
 mplx core asset create --name "My NFT" --uri "https://..." --json
