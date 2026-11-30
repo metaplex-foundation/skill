@@ -62,6 +62,7 @@ mplx bg tree list                                                         # List
 mplx bg nft create --wizard                                               # Interactive
 mplx bg nft create <TREE> --name <NAME> --uri <URI>                       # With pre-uploaded metadata
 mplx bg nft create <TREE> --name <NAME> --image <PATH> --description <DESC>  # With local files
+mplx bg nft create <TREE> --image <PATH> --offchain <METADATA_FILE>           # From a local metadata JSON file (CLI v0.5.0+; older CLI used --json <file>)
 mplx bg nft create <TREE> --name <NAME> --uri <URI> --collection <ADDR>   # Auto-inherit if collection has Royalties
 mplx bg nft create <TREE> --name <NAME> --uri <URI> --collection <ADDR> --inherit-royalties
 mplx bg nft create <TREE> --name <NAME> --uri <URI> --collection <ADDR> --royalties 7.5 --creator <ADDR>:60 --creator <ADDR2>:40
