@@ -64,7 +64,7 @@ Metaplex provides the standard infrastructure for NFTs and tokens on Solana:
 The `mplx` CLI can handle most Metaplex operations directly. **Read `./references/cli.md` for agent guidelines (batching, JSON output, explorer links), then the program-specific file.**
 
 > **CLI v0.1.0 breaking changes** (for agents/scripts migrating from older versions):
-> - `--json <file>` (used to pass an offchain metadata file path) is now `--offchain <file>`. `--json` is now the standard OCLIF flag for machine-readable output.
+> - `--json <file>` (used to pass an offchain metadata file path) is now `--offchain <file>` on `core asset create`, `core collection create` and `tm create`; `bg nft create` followed in v0.5.0 (see below). `--json` is now the standard OCLIF flag for machine-readable output.
 > - From CLI v0.5.0, every command returns structured JSON when `--json` is passed — use this for programmatic/agent use. `mplx bg nft create` now takes its metadata file as `--offchain <file>` like the other create commands. **On CLI older than v0.5.0** (check `mplx --version`), `bg nft create` still uses `--json <file>` as the metadata file path and has no `--offchain` flag, and `config get`, `toolbox template program` and `toolbox template website` have no `--json` flag.
 
 | Task | CLI Support |

@@ -37,7 +37,7 @@ Topics: `config`, `toolbox`, `core`, `tm`, `cm`, `bg`, `agents`, `genesis`
 
 ## JSON Output (Agent Use)
 
-All commands support `--json` for structured machine-readable output (CLI v0.5.0+; on older versions `config get` and `toolbox template program|website` have no `--json`):
+All commands support `--json` for structured machine-readable output (CLI v0.5.0+; on older versions `config get` and `toolbox template program|website` have no `--json`, and `bg nft create` uses `--json <file>` for its metadata file instead of requesting JSON output):
 
 ```bash
 mplx core asset create --name "My NFT" --uri "https://..." --json
@@ -47,7 +47,7 @@ mplx toolbox sol balance --json
 
 Returns a JSON object instead of formatted text. Use this when running the CLI programmatically or from an agent — the output shape is consistent and parseable.
 
-> **Note**: `--offchain <file>` is the flag for passing a local offchain metadata JSON file to upload. This is separate from `--json` (which controls output format).
+> **Note**: `--offchain <file>` is the flag for passing a local offchain metadata JSON file to upload. This is separate from `--json` (which controls output format). On CLI older than v0.5.0, `bg nft create` is the one command that took its metadata file as `--json <file>` instead.
 
 ---
 
