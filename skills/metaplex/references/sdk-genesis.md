@@ -17,8 +17,8 @@ npm install @metaplex-foundation/genesis @metaplex-foundation/umi-bundle-default
 1. **Launch type**: `'launchpool'` (48h deposit, configurable) or `'bondingCurve'` (instant bonding curve).
 2. **Token details**: name (1-32 chars), symbol (1-10 chars), image (Irys URL), description (optional, max 250 chars)
 3. **For launchpool launches**: token allocation (portion of 1B), deposit start time, raise goal, Raydium liquidity %, funds recipient
-4. **For bonding curve launches**: only token details needed. Optional: creator fee wallet, first buy amount, agent config.
-5. **Optional**: locked allocations (team vesting, launchpool only), external links (website, twitter, telegram), quote mint (SOL/USDC), agent config
+4. **For bonding curve launches**: only token details needed. Optional: creator fee wallet, first buy amount.
+5. **Optional**: locked allocations (team vesting, launchpool only), external links (website, twitter, telegram), quote mint (SOL/USDC)
 
 **For low-level SDK**: See `./sdk-genesis-low-level.md`.
 
@@ -211,34 +211,13 @@ const result = await createAndRegisterLaunch(umi, {}, {
 });
 ```
 
-### Agent Launch (Auto Creator Fee Wallet)
+### Agent Launches (Retired)
 
-When launching on behalf of an agent, the SDK auto-derives the creator fee wallet from the agent's Core asset signer PDA (`['mpl-core-execute', <agent_mint>]`). First buy buyer also defaults to the agent PDA.
-
-```typescript
-const result = await createAndRegisterLaunch(umi, {}, {
-  wallet: umi.identity.publicKey,
-  agent: {
-    mint: agentAssetAddress,  // Core asset (NFT) address
-    setToken: true,           // permanently link token to agent (IRREVERSIBLE)
-  },
-  launchType: 'bondingCurve',
-  token: {
-    name: 'Agent Token',
-    symbol: 'AGT',
-    image: 'https://gateway.irys.xyz/your-image-id',
-  },
-  launch: {},
-});
-```
-
-> `setToken: true` permanently associates the token with the agent — **irreversible**. To override the auto-derived fee wallet, set `launch.creatorFeeWallet` explicitly.
->
-> **Agent launches with `setToken: true`**: Prefer the manual flow below (`createLaunch` + `signAndSendLaunchTransactions` + `registerLaunch`). With `createAndRegisterLaunch`, the on-chain `createLaunch` step may succeed (permanently setting the token) while `registerLaunch` fails due to API indexing lag. Retrying then fails with "Agent already has a different agent token set". The manual flow lets you retry `registerLaunch` independently.
+**Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API is moving to refuse `agent` on launch create. Do not launch a new agent token or link a token to an agent. Don't pass `agent` to `createLaunch` or `createAndRegisterLaunch`. Agent tokens that already exist keep working.
 
 ### `createLaunch` + `registerLaunch` — Full Control
 
-Use when you need custom transaction handling (multisig, Jito bundles, priority fees, retry logic), or for agent launches with `setToken: true` (see note above).
+Use when you need custom transaction handling (multisig, Jito bundles, priority fees, retry logic).
 
 ```typescript
 import {
@@ -320,9 +299,9 @@ interface CreateBondingCurveLaunchInput {
   token: TokenMetadata;
   network?: 'solana-mainnet' | 'solana-devnet';
   quoteMint?: 'SOL';
-  agent?: {
-    mint: PublicKey | string;   // Core asset (NFT) address
-    setToken: boolean;          // permanently link token to agent
+  agent?: {                     // retired: don't pass (see Agent Launches)
+    mint: PublicKey | string;
+    setToken: boolean;
   };
   launch: BondingCurveLaunchInput;
 }
@@ -670,7 +649,6 @@ Consult these Metaplex docs when you need deeper detail than this reference prov
 - Bonding curve swaps: https://metaplex.com/docs/smart-contracts/genesis/bonding-curve-swaps
 - Creator fees: https://metaplex.com/docs/smart-contracts/genesis/creator-fees
 - Locked LP tokens: https://metaplex.com/docs/smart-contracts/genesis/locked-lp-tokens
-- Create agent token: https://metaplex.com/docs/agents/create-agent-token
 - JavaScript SDK: https://metaplex.com/docs/smart-contracts/genesis/sdk/javascript
 - API client: https://metaplex.com/docs/smart-contracts/genesis/sdk/api-client
 - Protocol fees: https://metaplex.com/docs/protocol-fees

@@ -215,28 +215,9 @@ The `agentRegistrationUri` points to a JSON document hosted on permanent storage
 
 ---
 
-## Set Agent Token (Genesis Link)
+## Agent Tokens (Retired)
 
-Associates a Genesis token with an existing agent identity. The Genesis account must use `Mint` funding mode. If the identity is still V1 (40 bytes), the program auto-upgrades it to V2 (104 bytes).
-
-```typescript
-import { setAgentTokenV1 } from '@metaplex-foundation/mpl-agent-registry';
-
-await setAgentTokenV1(umi, {
-  asset: assetPublicKey,
-  genesisAccount: genesisAccountPublicKey,
-}).sendAndConfirm(umi);
-```
-
-| Parameter | Description |
-|-----------|-------------|
-| `asset` | The registered agent's MPL Core asset |
-| `genesisAccount` | The Genesis account for the agent's token launch |
-| `payer` | Pays for additional rent if upgrading V1 → V2 (defaults to `umi.payer`) |
-| `authority` | Must be the asset's Asset Signer PDA — no default, must be provided explicitly |
-| `agentIdentity` | The agent identity PDA (auto-derived from `asset` if omitted) |
-
-> The agent token can only be set once. Calling on an identity that already has a token fails with `AgentTokenAlreadySet`.
+**Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API is moving to refuse `agent` on launch create. Do not launch a new agent token or link a token to an agent. Don't call `setAgentTokenV1` for a new token. An agent that already has a token keeps it: read it from the `agentToken` field of its `AgentIdentityV2` account. `setAgentTokenV1` fails with `AgentTokenAlreadySet` on an identity that already has one.
 
 ### Discover Agents via DAS
 
@@ -479,70 +460,6 @@ await delegateExecutionV1(umi, {
 
 ---
 
-## Full Example: Register Agent + Launch Bonding Curve Token
-
-End-to-end workflow using the Mint Agent API and Genesis Launch API to create an agent and launch a bonding curve token linked to it.
-
-```typescript
-import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
-import { keypairIdentity } from '@metaplex-foundation/umi';
-import { mintAndSubmitAgent } from '@metaplex-foundation/mpl-agent-registry';
-import { createAndRegisterLaunch } from '@metaplex-foundation/genesis';
-
-const umi = createUmi('https://api.mainnet-beta.solana.com');
-const keypair = umi.eddsa.createKeypairFromSecretKey(mySecretKeyBytes);
-umi.use(keypairIdentity(keypair));
-
-// 1. Mint agent (creates Core asset + registers identity in one tx)
-const agentResult = await mintAndSubmitAgent(umi, {}, {
-  wallet: umi.identity.publicKey,
-  name: 'My Trading Agent',
-  uri: 'https://example.com/agent-metadata.json',
-  agentMetadata: {
-    type: 'agent',
-    name: 'My Trading Agent',
-    description: 'An autonomous trading agent on Solana.',
-    services: [],
-    registrations: [],
-    supportedTrust: ['reputation'],
-  },
-});
-console.log('Agent asset:', agentResult.assetAddress);
-
-// 2. Wait for RPC propagation (API backend needs to index the new agent)
-await new Promise(r => setTimeout(r, 30_000));
-
-// 3. Launch bonding curve token linked to the agent
-const launchResult = await createAndRegisterLaunch(umi, {}, {
-  wallet: umi.identity.publicKey,
-  agent: {
-    mint: agentResult.assetAddress,  // Core asset address from step 1
-    setToken: true,                   // permanently link token to agent (IRREVERSIBLE)
-  },
-  launchType: 'bondingCurve',
-  token: {
-    name: 'Agent Token',
-    symbol: 'AGT',
-    image: 'https://gateway.irys.xyz/your-image-id',
-  },
-  launch: {},  // protocol defaults for bonding curve params
-});
-
-console.log('Token mint:', launchResult.mintAddress);
-console.log('Launch page:', launchResult.launch.link);
-```
-
-> When `agent` is provided:
-> - Creator fee wallet auto-derived from agent's Core asset signer PDA
-> - First buy buyer defaults to agent PDA (if `firstBuyAmount` is set in `launch`)
-> - `setToken: true` is **irreversible** — permanently links the token to the agent
->
-> See `./sdk-genesis.md` for full bonding curve options (creator fees, first buy, manual signing, swap integration).
-
-> **RPC propagation**: If `createAndRegisterLaunch` fails with "Agent is not owned by the connected wallet", the API's backend hasn't indexed the new agent yet. The on-chain token creation often still succeeds — `createAndRegisterLaunch` calls `createLaunch` (on-chain) then `registerLaunch` (platform listing), and only the registration step fails. Call `registerLaunch` separately to complete it, or use the manual signing flow (`createLaunch` + `signAndSendLaunchTransactions` + `registerLaunch`) for full control over retry timing. When scripting both steps back-to-back, add a ~30 second delay or use a retry loop.
-
----
-
 ## PDA Reference
 
 | Account | Seeds | Size |
@@ -607,7 +524,6 @@ Consult these Metaplex docs when you need deeper detail than this reference prov
 - What is an agent: https://metaplex.com/docs/agents/what-is-an-agent
 - Mint agent: https://metaplex.com/docs/agents/mint-agent
 - Register an agent: https://metaplex.com/docs/agents/register-agent
-- Create agent token: https://metaplex.com/docs/agents/create-agent-token
 - Read agent data: https://metaplex.com/docs/agents/read-agent-data
 - Run an agent: https://metaplex.com/docs/agents/run-an-agent
 - Agent onboarding: https://metaplex.com/docs/agents/agent-onboarding
