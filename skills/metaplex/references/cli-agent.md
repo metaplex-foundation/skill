@@ -109,15 +109,9 @@ mplx agents executive revoke <ASSET> --executive <EXECUTIVE_WALLET>
 | `--executive` | The executive's wallet address (defaults to the current signer) |
 | `--destination` | Wallet to receive refunded rent (defaults to the current signer) |
 
-### Set Agent Token
+### Agent Tokens (Retired)
 
-Links a Genesis token to a registered agent identity. Must be run in asset-signer mode.
-
-```bash
-mplx agents set-agent-token <ASSET> <GENESIS_ACCOUNT>
-```
-
-> Requires asset-signer mode. Configure with `mplx config wallets add my-agent --asset <ASSET>` then `mplx config wallets set my-agent`. `name` is a positional argument, not a flag — `config wallets add` takes only `--asset` (generic Core asset-signer wallet) or `--agent` (agent wallet) as flags; there is no `--type`.
+**Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API is moving to refuse `agent` on launch create. Do not launch a new agent token or link a token to an agent. Don't run `mplx agents set-agent-token` or pass `--agentAsset`/`--agentSetToken` to `mplx genesis launch create`. An agent that already has a token keeps it, and `mplx agents fetch <ASSET>` still shows it.
 
 ---
 
@@ -153,48 +147,6 @@ mplx agents executive delegate <ASSET> --executive <EXECUTIVE_WALLET>
 mplx agents fetch <ASSET>
 ```
 
-### Register Agent + Launch Token (Bonding Curve)
-
-End-to-end workflow: register an agent and launch a bonding curve token linked to the agent. The `--agentAsset` flag auto-derives the creator fee wallet from the agent's Core asset signer PDA.
-
-```bash
-# 1. Register agent
-mplx agents register --name "My Agent" \
-  --description "An autonomous trading agent" --image "./avatar.png"
-# Note the asset address from output (e.g., 7BQj...)
-
-# 2. Launch bonding curve token linked to the agent
-mplx genesis launch create --launchType bonding-curve \
-  --name "Agent Token" --symbol "AGT" \
-  --image "https://gateway.irys.xyz/..." \
-  --agentAsset <ASSET> --agentSetToken
-
-# 3. (Optional) Verify the agent has a token
-mplx agents fetch <ASSET>
-```
-
-> `--agentSetToken` is **irreversible** — permanently links the token to the agent. Omit it to launch without linking, then link later with `mplx agents set-agent-token`.
-> See `./cli-genesis.md` for full bonding curve launch options (creator fees, first buy, etc.).
-> **RPC propagation**: If step 2 fails with "Agent is not owned by the connected wallet", the API's backend hasn't indexed the agent yet. The on-chain token creation may still have succeeded — check with `mplx agents fetch <ASSET>`. If the agent already shows a token set on retry, only the platform registration failed; complete it with `mplx genesis launch register`. When scripting, add a ~30 second delay between agent registration and the launch command.
-
-### Register Agent + Launch Token (Launchpool)
-
-```bash
-# 1. Register agent
-mplx agents register --name "My Agent" \
-  --description "An agent with a community token" --image "./avatar.png"
-
-# 2. Launch launchpool token linked to the agent
-mplx genesis launch create \
-  --name "Agent Token" --symbol "AGT" \
-  --image "https://gateway.irys.xyz/..." \
-  --tokenAllocation 500000000 \
-  --depositStartTime "<FUTURE_ISO_DATE>" \
-  --raiseGoal 200 --raydiumLiquidityBps 5000 \
-  --fundsRecipient <WALLET> \
-  --agentAsset <ASSET> --agentSetToken
-```
-
 ---
 
 ## Agent Registration Document
@@ -212,11 +164,9 @@ Consult these Metaplex docs when you need deeper detail than this reference prov
 - What is an agent: https://metaplex.com/docs/agents/what-is-an-agent
 - Register an agent: https://metaplex.com/docs/agents/register-agent
 - Mint agent: https://metaplex.com/docs/agents/mint-agent
-- Create agent token: https://metaplex.com/docs/agents/create-agent-token
 - Read agent data: https://metaplex.com/docs/agents/read-agent-data
 - Run an agent: https://metaplex.com/docs/agents/run-an-agent
 - CLI agents: https://metaplex.com/docs/dev-tools/cli/agents
 - CLI register: https://metaplex.com/docs/dev-tools/cli/agents/register
 - CLI executive (delegate/revoke): https://metaplex.com/docs/dev-tools/cli/agents/executive
-- CLI set agent token: https://metaplex.com/docs/dev-tools/cli/agents/set-agent-token
 - Execute / asset signing: https://metaplex.com/docs/smart-contracts/core/execute-asset-signing

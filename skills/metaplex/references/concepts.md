@@ -225,7 +225,7 @@ Not all Agent Registry PDAs are derived under the same program — check the Pro
 ### Launch Types
 
 - **Launchpool**: Configurable allocations, 48-hour deposit window, team vesting support, custom Raydium liquidity split.
-- **Bonding Curve**: Instant constant product AMM — no deposit window, trading starts immediately. Optional creator fees, first buy, and agent mode. Auto-graduates to Raydium CPMM when all tokens are sold.
+- **Bonding Curve**: Instant constant product AMM — no deposit window, trading starts immediately. Optional creator fees and first buy. Auto-graduates to Raydium CPMM when all tokens are sold.
 
 Both types have a total supply of 1 billion tokens and graduate to Raydium liquidity.
 

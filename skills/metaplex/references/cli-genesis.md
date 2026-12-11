@@ -44,10 +44,6 @@ mplx genesis launch create --launchType bonding-curve --name <NAME> --symbol <SY
 mplx genesis launch create --launchType bonding-curve --name <NAME> --symbol <SYMBOL> \
   --image <IRYS_URL> --creatorFeeWallet <ADDR> --firstBuyAmount <SOL_AMOUNT>
 
-# Bonding curve with agent (auto-derives creator fee wallet from agent PDA)
-mplx genesis launch create --launchType bonding-curve --name <NAME> --symbol <SYMBOL> \
-  --image <IRYS_URL> --agentAsset <AGENT_ASSET> --agentSetToken
-
 # Register an existing genesis account on the platform
 mplx genesis launch register <GENESIS_ACCOUNT> --launchConfig <PATH_TO_JSON>
 ```
@@ -102,7 +98,7 @@ All-in-one command: creates the token, sets up the genesis account with a launch
 
 **Launch types:**
 - **`launchpool`** (default): Total supply 1B, 48-hour deposit period, fully configurable allocations. Requires `--tokenAllocation`, `--raiseGoal`, `--raydiumLiquidityBps`, `--fundsRecipient`.
-- **`bonding-curve`**: Instant bonding curve (constant product AMM). No deposit window — trading starts immediately. Optional creator fees, first buy, and agent mode. Only needs `--name`, `--symbol`, `--image`.
+- **`bonding-curve`**: Instant bonding curve (constant product AMM). No deposit window — trading starts immediately. Optional creator fees and first buy. Only needs `--name`, `--symbol`, `--image`.
 
 | Flag | Short | Required | Default | Description |
 |------|-------|----------|---------|-------------|
@@ -117,8 +113,8 @@ All-in-one command: creates the token, sets up the genesis account with a launch
 | `--fundsRecipient` | - | Launchpool only | - | Wallet receiving the unlocked portion of raised funds |
 | `--creatorFeeWallet` | - | No (bonding-curve only) | Launching wallet | Wallet to receive creator fees from swaps |
 | `--firstBuyAmount` | - | No (bonding-curve only) | - | SOL amount for fee-free initial purchase at launch |
-| `--agentAsset` | - | No | - | Agent NFT (Core asset) address. Wraps launch transactions in Core execute instructions. Auto-derives creator fee wallet from agent PDA. |
-| `--agentSetToken` | - | No | `false` | Set the launched token as the agent's primary token. **Irreversible.** Requires `--agentAsset`. |
+| `--agentAsset` | - | No | - | **Retired — don't use.** Launches on behalf of an agent. Agent-token launches are no longer offered. |
+| `--agentSetToken` | - | No | `false` | **Retired — don't use.** Links the launched token to the agent. |
 | `--description` | - | No | - | Token description (max 250 characters) |
 | `--website` | - | No | - | Project website URL |
 | `--twitter` | - | No | - | Project Twitter URL |
@@ -210,27 +206,6 @@ Registers an existing genesis account (created via low-level commands or SDK) wi
     "creatorFeeWallet": "<FEE_WALLET_ADDRESS>",
     "firstBuyAmount": 0.1
   },
-  "network": "solana-mainnet",
-  "quoteMint": "SOL"
-}
-```
-
-**Launch Config JSON** — bonding curve with agent:
-
-```json
-{
-  "wallet": "<ADDRESS>",
-  "token": {
-    "name": "Agent Token",
-    "symbol": "AGT",
-    "image": "https://gateway.irys.xyz/..."
-  },
-  "launchType": "bondingCurve",
-  "agent": {
-    "mint": "<AGENT_CORE_ASSET_ADDRESS>",
-    "setToken": true
-  },
-  "launch": {},
   "network": "solana-mainnet",
   "quoteMint": "SOL"
 }
@@ -391,13 +366,6 @@ mplx genesis launch create --launchType bonding-curve \
   --creatorFeeWallet <FEE_WALLET> \
   --firstBuyAmount 0.1
 
-# Bonding curve with agent (auto fee wallet + set token)
-mplx genesis launch create --launchType bonding-curve \
-  --name "Agent Token" \
-  --symbol "AGT" \
-  --image "https://gateway.irys.xyz/abc123" \
-  --agentAsset <AGENT_ASSET> --agentSetToken
-
 # Launchpool — configurable allocations, 48-hour deposit window
 mplx genesis launch create \
   --name "My Token" \
@@ -408,18 +376,6 @@ mplx genesis launch create \
   --raiseGoal 200 \
   --raydiumLiquidityBps 5000 \
   --fundsRecipient <WALLET_ADDRESS>
-
-# Launchpool with agent mode
-mplx genesis launch create \
-  --name "My Token" \
-  --symbol "MTK" \
-  --image "https://gateway.irys.xyz/abc123" \
-  --tokenAllocation 500000000 \
-  --depositStartTime "<FUTURE_ISO_DATE>" \
-  --raiseGoal 200 \
-  --raydiumLiquidityBps 5000 \
-  --fundsRecipient <WALLET_ADDRESS> \
-  --agentAsset <AGENT_ASSET> --agentSetToken
 
 # Launchpool with optional metadata
 mplx genesis launch create \
@@ -566,10 +522,8 @@ mplx genesis claim-unlocked <GENESIS>
 - **`--endBehavior` is required on launch pool buckets** for `finalize` to succeed.
 - Low-level commands have no `--wizard` mode — all flags must be provided explicitly.
 - **Bonding curve** launches have no deposit window — trading starts immediately after creation. Graduation to Raydium CPMM fires automatically when all tokens are sold.
-- **`--agentSetToken` is irreversible** — permanently links the launched token to the agent. Cannot be undone.
-- **`--agentAsset`** auto-derives the creator fee wallet from the agent's Core asset signer PDA (`['mpl-core-execute', <agent_mint>]`). The first buy buyer also defaults to the agent PDA.
+- **Agent-token launches are retired** — don't pass `--agentAsset` or `--agentSetToken`. metaplex.com no longer offers them, and the Genesis API is moving to refuse `agent` on launch create. Existing agent tokens keep working.
 - **`--firstBuyAmount`** is fee-free (no protocol or creator fee) and is executed as part of the launch transaction. Only applies to bonding curve launches.
-- **`--agentAsset` RPC propagation**: The Genesis API verifies agent ownership on-chain. Its backend may lag behind the CLI's RPC after a fresh agent registration. If the error says "Agent is not owned", the on-chain launch may still have succeeded — check with `agents fetch`. If the agent already has a token set, only the platform registration failed; complete it with `genesis launch register`. When scripting, add a ~30 second delay between `agents register` and `genesis launch create`.
 
 ## For more info
 
@@ -583,7 +537,6 @@ Consult these Metaplex docs when you need deeper detail than this reference prov
 - Bonding curve swaps: https://metaplex.com/docs/smart-contracts/genesis/bonding-curve-swaps
 - Presale: https://metaplex.com/docs/smart-contracts/genesis/presale
 - Creator fees: https://metaplex.com/docs/smart-contracts/genesis/creator-fees
-- Create agent token: https://metaplex.com/docs/agents/create-agent-token
 - CLI Genesis: https://metaplex.com/docs/dev-tools/cli/genesis
 - CLI launch: https://metaplex.com/docs/dev-tools/cli/genesis/launch
 - CLI bonding curve: https://metaplex.com/docs/dev-tools/cli/genesis/bonding-curve
