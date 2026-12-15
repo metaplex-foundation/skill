@@ -213,7 +213,7 @@ const result = await createAndRegisterLaunch(umi, {}, {
 
 ### Agent Launches (Retired)
 
-**Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API is moving to refuse `agent` on launch create. Do not launch a new agent token or link a token to an agent. Don't pass `agent` to `createLaunch` or `createAndRegisterLaunch`. Agent tokens that already exist keep working.
+**Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API now refuses `agent` on launch create with a `400`. Do not launch a new agent token or link a token to an agent. Don't pass `agent` to `createLaunch` or `createAndRegisterLaunch`. Agent tokens that already exist keep working.
 
 ### `createLaunch` + `registerLaunch` — Full Control
 

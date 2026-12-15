@@ -522,7 +522,7 @@ mplx genesis claim-unlocked <GENESIS>
 - **`--endBehavior` is required on launch pool buckets** for `finalize` to succeed.
 - Low-level commands have no `--wizard` mode — all flags must be provided explicitly.
 - **Bonding curve** launches have no deposit window — trading starts immediately after creation. Graduation to Raydium CPMM fires automatically when all tokens are sold.
-- **Agent-token launches are retired** — don't pass `--agentAsset` or `--agentSetToken`. metaplex.com no longer offers them, and the Genesis API is moving to refuse `agent` on launch create. Existing agent tokens keep working.
+- **Agent-token launches are retired** — don't pass `--agentAsset` or `--agentSetToken`. metaplex.com no longer offers them, and the Genesis API now refuses `agent` on launch create with a `400`. Existing agent tokens keep working.
 - **`--firstBuyAmount`** is fee-free (no protocol or creator fee) and is executed as part of the launch transaction. Only applies to bonding curve launches.
 
 ## For more info

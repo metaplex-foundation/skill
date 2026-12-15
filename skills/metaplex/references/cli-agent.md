@@ -111,7 +111,7 @@ mplx agents executive revoke <ASSET> --executive <EXECUTIVE_WALLET>
 
 ### Agent Tokens (Retired)
 
-**Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API is moving to refuse `agent` on launch create. Do not launch a new agent token or link a token to an agent. Don't run `mplx agents set-agent-token` or pass `--agentAsset`/`--agentSetToken` to `mplx genesis launch create`. An agent that already has a token keeps it, and `mplx agents fetch <ASSET>` still shows it.
+**Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API now refuses `agent` on launch create with a `400`. Do not launch a new agent token or link a token to an agent. Don't run `mplx agents set-agent-token` or pass `--agentAsset`/`--agentSetToken` to `mplx genesis launch create`. An agent that already has a token keeps it, and `mplx agents fetch <ASSET>` still shows it.
 
 ---
 
