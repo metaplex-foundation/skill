@@ -27,7 +27,7 @@ npm install @metaplex-foundation/umi-bundle-defaults \
   @metaplex-foundation/mpl-core-das
 # Optional — add if needed:
 #   @metaplex-foundation/umi-uploader-irys (for uploading files)
-#   @metaplex-foundation/umi-signer-wallet-adapters (for browser wallet integration)
+#   @metaplex-foundation/umi-signer-wallet-adapters (for browser wallet integration; >= 1.7.0 for the wallet transaction version helpers)
 ```
 
 The default bundle also needs `@solana/web3.js`. Umi 1.6.0+ requires `@solana/web3.js@^1.99.0`, because that's the first release that understands V1 transactions.
@@ -123,7 +123,7 @@ await createV1(umi, { ...args })
   .sendAndConfirm(umi);
 ```
 
-**App-wide opt-in:** `createUmi(endpoint, { defaultTransactionVersion: 1 })`. Without the bundle, use `umi.use(web3JsTransactionFactory({ defaultTransactionVersion: 1 }))`. Builders returned by Metaplex program libraries pick up the default too. A builder that calls `.useV0()` keeps V0.
+**App-wide opt-in:** `createUmi(endpoint, { defaultTransactionVersion: 1 })`. Without the bundle, use `umi.use(web3JsTransactionFactory({ defaultTransactionVersion: 1 }))`. Builders returned by Metaplex program libraries pick up the default too. A builder that calls `.useV0()` keeps V0. In browser apps, don't set this default unless every supported wallet can sign V1. Choose the version per transaction instead (see **Wallets** below).
 
 **Rules (Umi throws before sending if you break them):**
 - Do not add `setComputeUnitLimit` / `setComputeUnitPrice` (or any ComputeBudget instruction) to a V1 builder. Set them with `setTransactionConfig()` instead.
@@ -144,7 +144,36 @@ await createV1(umi, { ...args })
 
 **Direct `umi.transactions.create()`:** `version` is now required on every input, including `version: 0` for V0. For V1, set `version: 1` and pass explicit nonzero `transactionConfig.computeUnitLimit` and `loadedAccountsDataSizeLimit`. The builder defaults above are not applied here, and the runtime treats an unset limit as zero.
 
-**Wallets:** the connected wallet has to support transaction version `1`. Umi can serialize V1 for wallet adapters, but it can't make a wallet sign it. Don't set V1 as the app default until every wallet path you support has been tested.
+**Wallets (`umi-signer-wallet-adapters` >= 1.7.0):** the connected wallet has to support transaction version `1`, and Umi does not check this when sending. In browser apps, call `getLatestSupportedTransactionVersion(wallet)` **before building**, because V1 and V0/legacy set the compute budget differently:
+
+```typescript
+import { lamports, transactionBuilder } from '@metaplex-foundation/umi';
+import { setComputeUnitLimit, setComputeUnitPrice, transferSol } from '@metaplex-foundation/mpl-toolbox';
+import { getLatestSupportedTransactionVersion } from '@metaplex-foundation/umi-signer-wallet-adapters';
+
+// `wallet` is the connected useWallet() state or a wallet adapter,
+// the same one passed to walletAdapterIdentity(wallet)
+const version = getLatestSupportedTransactionVersion(wallet); // 1 | 0 | 'legacy'
+
+const builder =
+  version === 1
+    ? transactionBuilder()
+        .add(transferSol(umi, transferArgs))
+        .useV1()
+        .setTransactionConfig({ computeUnitLimit: 600_000, priorityFee: lamports(600) })
+    : transactionBuilder()
+        .add(setComputeUnitLimit(umi, { units: 600_000 }))
+        .add(setComputeUnitPrice(umi, { microLamports: 1_000 }))
+        .add(transferSol(umi, transferArgs))
+        .setVersion(version);
+
+await builder.sendAndConfirm(umi);
+```
+
+- `getSupportedTransactionVersions(wallet)` returns every signable version as a `ReadonlySet<TransactionVersion>`. For a transaction that needs an ALT, check `.has(0)` on it and build with `.useV0()`. The "latest" helper returns `1` for a wallet that signs both.
+- Don't read the adapter's `supportedTransactionVersions` directly. It prefers the sign-and-send list, so it can report V1 for a wallet that can't sign V1 through Umi. The helpers read the wallet-standard `solana:signTransaction` feature first and only fall back to that property.
+- A wallet that advertises no versions, or no selected wallet, counts as `'legacy'`. Call the helper after the wallet connects.
+- Both helpers throw `OperationNotSupportedByWalletAdapterError` if the wallet is connected but has no `signTransaction`.
 
 ### Safe Fetch (returns null if not found)
 
@@ -256,6 +285,7 @@ Consult these Metaplex docs when you need deeper detail than this reference prov
 - Public keys and signers: https://metaplex.com/docs/dev-tools/umi/public-keys-and-signers
 - Transactions: https://metaplex.com/docs/dev-tools/umi/transactions
 - Migrating V0 → V1 transactions: https://metaplex.com/docs/dev-tools/umi/guides/migrate-to-transaction-v1
+- Checking which transaction versions a wallet can sign: https://metaplex.com/docs/dev-tools/umi/guides/migrate-to-transaction-v1#checking-which-transaction-versions-a-wallet-can-sign
 - Optimal CU / priority fees (V1): https://metaplex.com/docs/dev-tools/umi/guides/optimal-transactions-with-compute-units-and-priority-fees
 - Storage: https://metaplex.com/docs/dev-tools/umi/storage
 - RPC: https://metaplex.com/docs/dev-tools/umi/rpc
