@@ -217,9 +217,9 @@ The `agentRegistrationUri` points to a JSON document hosted on permanent storage
 
 ## Agent Tokens (Retired)
 
-**Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API now refuses `agent` on launch create with a `400`. Do not launch a new agent token or link a token to an agent. Don't call `setAgentTokenV1` for a new token. An agent that already has a token keeps it: read it from the `agentToken` field of its `AgentIdentityV2` account. `setAgentTokenV1` fails with `AgentTokenAlreadySet` on an identity that already has one.
+**Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API now refuses `agent` on launch create with a `400`. Do not launch a new agent token or link a token to an agent. Don't call `setAgentTokenV1`. An agent that already has a token keeps it: read it from the `agentToken` field of its `AgentIdentityV2` account. `setAgentTokenV1` fails with `AgentTokenAlreadySet` on an identity that already has one.
 
-### Discover Agents via DAS
+## Discover Agents via DAS
 
 Registered agents are queryable through the DAS API (requires `dasApi()`). Prefer Core-typed helpers when you need `AssetV1`:
 
