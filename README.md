@@ -21,7 +21,7 @@ This skill gives your AI coding agent full knowledge of Metaplex programs, CLI c
 ## Operations Supported
 
 **CLI (`mplx`)** — direct execution, no code needed:
-- Register agent identities, delegate/revoke execution, link Genesis tokens
+- Register agent identities, delegate/revoke execution
 - Launch tokens via bonding curve or launchpool
 - Create/update/burn NFTs, collections, fungible tokens
 - Upload assets to Irys storage
