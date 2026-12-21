@@ -37,7 +37,7 @@ Metaplex provides the standard infrastructure for NFTs and tokens on Solana:
 | Task Type | Read This File |
 |-----------|----------------|
 | Any CLI operation (agent guidelines, batching, explorer links) | `./references/cli.md` |
-| CLI: Agent Registry (identity, delegation, revocation) | `./references/cli.md` + `./references/cli-agent.md` |
+| CLI: Agent Registry (identity, delegation, revocation, token linking) | `./references/cli.md` + `./references/cli-agent.md` |
 | CLI: Core NFTs/Collections | `./references/cli.md` + `./references/cli-core.md` + `./references/metadata-json.md` |
 | CLI: Token Metadata NFTs | `./references/cli.md` + `./references/cli-token-metadata.md` + `./references/metadata-json.md` |
 | CLI: Compressed NFTs (Bubblegum) | `./references/cli.md` + `./references/cli-bubblegum.md` + `./references/metadata-json.md` |
@@ -72,6 +72,7 @@ The `mplx` CLI can handle most Metaplex operations directly. **Read `./reference
 | Register agent identity | ✅ |
 | Fetch agent data | ✅ |
 | Revoke execution delegation | ✅ |
+| Set agent token (Genesis link) | ✅ (CLI v0.5.3+, requires an asset-signer wallet) |
 | Create fungible token | ✅ |
 | Create Core NFT/Collection | ✅ |
 | Create TM NFT/pNFT | ✅ |
@@ -109,7 +110,7 @@ SPL Account Compression:  cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK
 
 ### Autonomous Agents
 
-Use **Agent Registry** to register on-chain identity and execution delegation for MPL Core assets. The **Mint Agent API** (`mintAndSubmitAgent`) is the recommended path — it creates the Core asset and registers identity in a single transaction. For existing assets, use `registerIdentityV1` directly. Any Core asset already has a built-in wallet (Asset Signer PDA) via Core's Execute hook — the registry adds discoverable identity records and lets owners delegate an off-chain executive to operate the agent. **Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API now refuses `agent` on launch create with a `400`. Do not launch a new agent token or link a token to an agent. Agents that already have a token keep it (`agentToken` on the identity). Discover agents via DAS (`searchAssets({ isAgent: true })` — see `./references/sdk-das.md`). Read `./references/cli-agent.md` (CLI) or `./references/sdk-umi.md` + `./references/sdk-agent.md` (SDK).
+Use **Agent Registry** to register on-chain identity and execution delegation for MPL Core assets. The **Mint Agent API** (`mintAndSubmitAgent`) is the recommended path — it creates the Core asset and registers identity in a single transaction. For existing assets, use `registerIdentityV1` directly. Any Core asset already has a built-in wallet (Asset Signer PDA) via Core's Execute hook — the registry adds discoverable identity records and lets owners delegate an off-chain executive to operate the agent. **Agent token creation is retired.** metaplex.com no longer creates agent tokens, and the Genesis API now refuses `agent` on launch create with a `400`. Do not launch a new agent token. Linking an existing Genesis token to an agent on chain still works for V2 identities (`mplx agents set-agent-token` on CLI v0.5.3+, or `setAgentTokenV1` wrapped in Core `execute`). Link only when the user asks for it, and never suggest it. The link is permanent, and each agent has one token. Agents that already have a token keep it (`agentToken` on the identity). Discover agents via DAS (`searchAssets({ isAgent: true })` — see `./references/sdk-das.md`). Read `./references/cli-agent.md` (CLI) or `./references/sdk-umi.md` + `./references/sdk-agent.md` (SDK).
 
 ### Token Launches (Token Generation Event / Fair Launch / Bonding Curve)
 
