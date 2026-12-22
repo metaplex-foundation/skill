@@ -140,6 +140,12 @@ Before step 1, confirm `<ASSET>` and `<GENESIS_ACCOUNT>` with the user, because 
    mplx config wallets set <PREVIOUS_WALLET>
    ```
 
+4. Verify the link. `agentToken` must equal the token's mint. If it is `null`, the link did not land, even if step 2 printed success. Tell the user.
+
+   ```bash
+   mplx agents fetch <ASSET> --json
+   ```
+
 If the command fails with `Error deserializing account` and the logs mention `insufficient lamports`, or the logs mention `Failed to reallocate account data`, the agent has an older V1 identity. Switch back first (step 3), then stop. Do not retry, and do not fund the agent wallet. Tell the user that this agent cannot be linked until the program is fixed.
 
 With an asset-signer wallet active, errors print under the MPL Core error with the same code, such as `Incorrect asset hash` or `Incorrect account`, so read the `Program log:` lines in the error output for the real message.
