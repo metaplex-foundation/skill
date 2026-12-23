@@ -215,9 +215,43 @@ The `agentRegistrationUri` points to a JSON document hosted on permanent storage
 
 ---
 
-## Agent Tokens (Retired)
+## Agent Tokens (Creation Retired)
 
-**Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API now refuses `agent` on launch create with a `400`. Do not launch a new agent token or link a token to an agent. Don't call `setAgentTokenV1`. An agent that already has a token keeps it: read it from the `agentToken` field of its `AgentIdentityV2` account. `setAgentTokenV1` fails with `AgentTokenAlreadySet` on an identity that already has one.
+**Agent token creation is retired.** metaplex.com no longer creates agent tokens, and the Genesis API now refuses `agent` on launch create with a `400`. Do not launch a new agent token. An agent that already has a token keeps it. Read it from the `agentToken` field of its `AgentIdentityV2` account.
+
+### Link a Token to an Agent
+
+`setAgentTokenV1` links an existing Genesis token to a registered agent on chain. Call it only when the user asks to link a token to an agent. Never suggest it. The link is permanent. Each agent has one token, and no instruction clears or changes it.
+
+The program enforces these rules:
+
+- `authority` must be the agent's Asset Signer PDA. The PDA can sign only inside an MPL Core `execute`. Always wrap `setAgentTokenV1` in `execute`. Never send it on its own.
+- The Genesis account must be a `GenesisAccountV2` in `Mint` funding mode. The program reads the base mint from it and stores it as `agentToken`.
+- A second call fails. Through `execute` the caller sees MPL Core's `IncorrectAssetHashError` ("Incorrect asset hash"), and the logs hold `Agent Token already set`.
+
+An agent whose identity account is `AgentIdentityV1` (40 bytes) cannot be linked today. `AgentIdentityV2` is 104 bytes. For a V1 identity the call fails, and the logs hold `Failed to reallocate account data`. When that happens, stop. Do not retry, and tell the user that this agent cannot be linked until the program is fixed.
+
+Before sending, confirm the agent asset and the Genesis account with the user, because the link cannot be undone.
+
+```typescript
+import { createNoopSigner, publicKey } from '@metaplex-foundation/umi';
+import { execute, findAssetSignerPda } from '@metaplex-foundation/mpl-core';
+import { setAgentTokenV1 } from '@metaplex-foundation/mpl-agent-registry';
+
+const assetSignerPda = findAssetSignerPda(umi, { asset: agentAssetAddress });
+
+await execute(umi, {
+  asset: { publicKey: agentAssetAddress },
+  collection: { publicKey: agentCollectionAddress },
+  instructions: setAgentTokenV1(umi, {
+    asset: agentAssetAddress,
+    genesisAccount,
+    authority: createNoopSigner(publicKey(assetSignerPda)),
+  }),
+}).sendAndConfirm(umi);
+```
+
+> In this example `umi` signs the `execute` with the asset owner's keypair. A keypair that MPL Core does not approve fails with `NoApprovalsError`. `agentAssetAddress` is the agent's Core asset, `agentCollectionAddress` is its collection, and `genesisAccount` is the Genesis account. Leave out `collection` when the asset has no collection.
 
 ## Discover Agents via DAS
 

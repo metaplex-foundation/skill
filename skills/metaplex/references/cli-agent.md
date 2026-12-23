@@ -109,9 +109,53 @@ mplx agents executive revoke <ASSET> --executive <EXECUTIVE_WALLET>
 | `--executive` | The executive's wallet address (defaults to the current signer) |
 | `--destination` | Wallet to receive refunded rent (defaults to the current signer) |
 
-### Agent Tokens (Retired)
+### Agent Tokens (Creation Retired)
 
-**Agent tokens are retired.** metaplex.com no longer creates them, and the Genesis API now refuses `agent` on launch create with a `400`. Do not launch a new agent token or link a token to an agent. Don't run `mplx agents set-agent-token` or pass `--agentAsset`/`--agentSetToken` to `mplx genesis launch create`. An agent that already has a token keeps it, and `mplx agents fetch <ASSET>` still shows it.
+**Agent token creation is retired.** metaplex.com no longer creates agent tokens, and the Genesis API now refuses `agent` on launch create with a `400`. Do not launch a new agent token. Don't pass `--agentAsset`/`--agentSetToken` to `mplx genesis launch create`. An agent that already has a token keeps it, and `mplx agents fetch <ASSET>` still shows it as `agentToken`.
+
+#### Set Agent Token (Link Only)
+
+Links an existing Genesis token to a registered agent on chain. Run it only when the user asks to link a token to an agent. Never suggest it. The link is permanent. Each agent has one token, and nothing clears or changes it.
+
+Requires CLI v0.5.3 or later (check `mplx --version`). Older versions cannot set the token. With an asset-signer wallet active, they fail with `Transaction did not pass signature verification`.
+
+Before step 1, confirm `<ASSET>` and `<GENESIS_ACCOUNT>` with the user, because the link cannot be undone. If the user does not confirm, stop and run none of the steps. Also note which wallet is active now, so step 3 can switch back to it. `mplx config wallets list` marks the active wallet.
+
+1. Make the agent's asset-signer wallet active. The asset owner's keypair must already be a saved wallet. `<AGENT_WALLET>` is a wallet name that belongs to this agent only. If that wallet already exists, skip `add` and run only `set`.
+
+   ```bash
+   mplx config wallets add <AGENT_WALLET> --asset <ASSET>
+   mplx config wallets set <AGENT_WALLET>
+   ```
+
+2. Link the token. `<GENESIS_ACCOUNT>` must be a `GenesisAccountV2` in `Mint` funding mode.
+
+   ```bash
+   mplx agents set-agent-token <ASSET> <GENESIS_ACCOUNT>
+   ```
+
+3. Switch back to the wallet that was active before step 1, which is normally the owner's. Once step 1 has run, always run step 3, even if step 2 failed or did not run. Run it as its own command. Do not chain it after step 2 with `&&`, because a failed link skips the rest of the chain. While the asset-signer wallet is active, every command acts as the agent's PDA.
+
+   ```bash
+   mplx config wallets set <PREVIOUS_WALLET>
+   ```
+
+4. Verify the link. `agentToken` must equal the token's mint. If it is `null`, the link did not land, even if step 2 printed success. Tell the user.
+
+   ```bash
+   mplx agents fetch <ASSET> --json
+   ```
+
+If the command fails with `Error deserializing account` and the logs mention `insufficient lamports`, or the logs mention `Failed to reallocate account data`, the agent has an older V1 identity. Switch back first (step 3), then stop. Do not retry, and do not fund the agent wallet. Tell the user that this agent cannot be linked until the program is fixed.
+
+With an asset-signer wallet active, errors print under the MPL Core error with the same code, such as `Incorrect asset hash` or `Incorrect account`, so read the `Program log:` lines in the error output for the real message.
+
+| Error | Cause | Action |
+|-------|-------|--------|
+| `Only the Asset Signer can set the agent token` | A normal wallet is active | Do step 1, then retry |
+| `Incorrect asset hash` | The agent already has a token. CLI v0.5.x prints the on-chain `AgentTokenAlreadySet` this way | Switch back first (step 3), then stop. The link cannot change |
+| `Transaction did not pass signature verification` | The CLI is older than v0.5.3 | Update the CLI |
+| `Error deserializing account` with `insufficient lamports` in the logs, or `Failed to reallocate account data` in the logs | The agent has an older V1 identity (40 bytes), which the program cannot upgrade today | Switch back first (step 3), then stop. Do not retry or fund the agent wallet. Tell the user this agent cannot be linked until the program is fixed |
 
 ---
 
@@ -169,4 +213,5 @@ Consult these Metaplex docs when you need deeper detail than this reference prov
 - CLI agents: https://metaplex.com/docs/dev-tools/cli/agents
 - CLI register: https://metaplex.com/docs/dev-tools/cli/agents/register
 - CLI executive (delegate/revoke): https://metaplex.com/docs/dev-tools/cli/agents/executive
+- CLI set agent token: https://metaplex.com/docs/dev-tools/cli/agents/set-agent-token
 - Execute / asset signing: https://metaplex.com/docs/smart-contracts/core/execute-asset-signing
