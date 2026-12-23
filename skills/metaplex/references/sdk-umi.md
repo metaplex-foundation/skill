@@ -221,7 +221,7 @@ const metadataUri = await umi.uploader.uploadJson({
 
 > Full method reference: `./sdk-das.md`.
 >
-> **Important**: DAS requires a DAS-compatible RPC (e.g., Helius, Triton, QuickNode). Public Solana RPC does **not** support DAS.
+> **Important**: DAS requires a DAS-compatible RPC (e.g., Helius, QuickNode). Public Solana RPC does **not** support DAS.
 
 ```typescript
 import { dasApi } from '@metaplex-foundation/digital-asset-standard-api';
