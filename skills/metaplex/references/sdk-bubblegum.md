@@ -346,7 +346,7 @@ await unverifyCreatorV2(umi, {
 
 ## Fetch cNFTs (DAS API)
 
-> Requires a DAS-compatible RPC (e.g., Helius, Triton, QuickNode) and the `dasApi()` plugin. See `./sdk-das.md`.
+> Requires a DAS-compatible RPC (e.g., Helius, QuickNode) and the `dasApi()` plugin. See `./sdk-das.md`.
 
 ```typescript
 import { createUmi } from '@metaplex-foundation/umi-bundle-defaults';
