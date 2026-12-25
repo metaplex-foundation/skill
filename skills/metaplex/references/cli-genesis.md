@@ -58,12 +58,14 @@ mplx genesis create --name <NAME> --symbol <SYMBOL> --totalSupply <AMOUNT> --uri
 # Fetch
 mplx genesis fetch <GENESIS>
 
-# Add buckets (before finalize)
-mplx genesis bucket add-launch-pool <GENESIS> --allocation <AMOUNT> \
-  --depositStart <UNIX_TS> --depositEnd <UNIX_TS> --claimStart <UNIX_TS> --claimEnd <UNIX_TS>
-mplx genesis bucket add-presale <GENESIS> --allocation <AMOUNT> --quoteCap <AMOUNT> \
-  --depositStart <UNIX_TS> --depositEnd <UNIX_TS> --claimStart <UNIX_TS> --bucketIndex <N>
+# Add buckets (before finalize). Launch pool and presale need --endBehavior totalling 10000.
 mplx genesis bucket add-unlocked <GENESIS> --recipient <ADDR> --claimStart <UNIX_TS>
+mplx genesis bucket add-launch-pool <GENESIS> --allocation <AMOUNT> \
+  --depositStart <UNIX_TS> --depositEnd <UNIX_TS> --claimStart <UNIX_TS> --claimEnd <UNIX_TS> \
+  --endBehavior "<UNLOCKED_BUCKET_ADDR>:10000"
+mplx genesis bucket add-presale <GENESIS> --allocation <AMOUNT> --quoteCap <AMOUNT> \
+  --depositStart <UNIX_TS> --depositEnd <UNIX_TS> --claimStart <UNIX_TS> --bucketIndex <N> \
+  --endBehavior "<UNLOCKED_BUCKET_ADDR>:10000"
 mplx genesis bucket fetch <GENESIS> --bucketIndex <N> --type <TYPE>
 
 # Finalize (irreversible)
@@ -243,10 +245,11 @@ Pro-rata allocation: users deposit SOL, receive tokens proportionally. Internall
 | `--claimStart` | - | Yes | - | Unix timestamp (seconds) |
 | `--claimEnd` | - | Yes | - | Unix timestamp (seconds) |
 | `--bucketIndex` | `-b` | No | `0` | Bucket index |
-| `--endBehavior` | - | No* | - | `<bucketAddress>:<percentageBps>` (repeatable, 10000 = 100%). *Required for `finalize` to succeed |
+| `--endBehavior` | - | Yes | - | Where raised quote tokens go: `<bucketAddress>:<percentageBps>` (repeatable, 10000 = 100%, each value 1–10000). **Must total exactly 10000** |
 | `--minimumDeposit` | - | No | - | Min deposit per transaction (base units) |
 | `--depositLimit` | - | No | - | Max deposit per user (base units) |
-| `--minimumQuoteTokenThreshold` | - | No | - | Min total deposits for bucket to succeed |
+| `--minimumQuoteTokenThreshold` | - | No | - | Min total deposits for bucket to succeed. **Requires `--failureReallocation`** |
+| `--failureReallocation` | - | With threshold | - | Where base tokens go if the raise fails: `<bucketAddress>:<percentageBps>` (repeatable, each value 1–10000). **Must total exactly 10000**. Required with `--minimumQuoteTokenThreshold` |
 | `--depositPenalty` | - | No | - | JSON: `{"slopeBps":0,"interceptBps":200,"maxBps":200,"startTime":0,"endTime":0}` |
 | `--withdrawPenalty` | - | No | - | Same JSON format as depositPenalty |
 | `--bonusSchedule` | - | No | - | Same JSON format as depositPenalty |
@@ -265,6 +268,7 @@ Fixed-price allocation: price = quoteCap / allocation.
 | `--depositEnd` | - | Yes | - | Unix timestamp |
 | `--claimStart` | - | Yes | - | Unix timestamp |
 | `--bucketIndex` | `-b` | Yes | - | Bucket index |
+| `--endBehavior` | - | Yes | - | Where raised quote tokens go: `<bucketAddress>:<percentageBps>` (repeatable, 10000 = 100%, each value 1–10000). **Must total exactly 10000** |
 | `--claimEnd` | - | No | Year 2100 | Unix timestamp |
 | `--minimumDeposit` | - | No | - | Min deposit per transaction |
 | `--depositLimit` | - | No | - | Max deposit per user |
@@ -474,14 +478,15 @@ mplx genesis revoke <GENESIS> --revokeMint --revokeFreeze
 ```bash
 mplx genesis create --name "My Token" --symbol "MTK" --totalSupply 1000000000000000
 
-# Presale bucket (partial supply)
-mplx genesis bucket add-presale <GENESIS> \
-  --allocation 400000000000000 --quoteCap 1000000000000 \
-  --depositStart <TS> --depositEnd <TS> --claimStart <TS> --bucketIndex 0
-
-# Must allocate remaining supply (finalize requires 100%)
+# Unlocked bucket: remaining supply (finalize requires 100%) and presale proceeds destination
 mplx genesis bucket add-unlocked <GENESIS> \
   --recipient <TEAM_WALLET> --allocation 600000000000000 --claimStart <TS> --bucketIndex 1
+
+# Presale bucket (partial supply) with endBehavior routing 100% of proceeds (required)
+mplx genesis bucket add-presale <GENESIS> \
+  --allocation 400000000000000 --quoteCap 1000000000000 \
+  --depositStart <TS> --depositEnd <TS> --claimStart <TS> --bucketIndex 0 \
+  --endBehavior "<UNLOCKED_BUCKET_ADDR>:10000"
 
 mplx genesis finalize <GENESIS>
 mplx genesis presale deposit <GENESIS> --amount 5000000000
@@ -519,8 +524,11 @@ mplx genesis claim-unlocked <GENESIS>
 - Cannot add buckets after `finalize`. `finalize` and `revoke` are **irreversible**.
 - **`finalize` requires 100% supply allocation** — add unlocked buckets for any remainder.
 - **`claimStart` must be strictly after `depositEnd`** — setting them equal causes an error.
-- **`--endBehavior` is required on launch pool buckets** for `finalize` to succeed.
-- Low-level commands have no `--wizard` mode — all flags must be provided explicitly.
+- **`--endBehavior` is required on both `add-launch-pool` and `add-presale`**, and its percentages must total exactly 10000. The CLI rejects the command before sending a transaction otherwise. Since Genesis `release/genesis@0.42.1`, `finalize` refuses a launch pool or presale whose quote routing doesn't total 10000 (`IncompleteQuoteRouting`, 277).
+- **`--minimumQuoteTokenThreshold` requires `--failureReallocation <bucketAddress>:<bps>`** totalling exactly 10000 (base tokens of a failed raise go there, usually an unlocked bucket). Without it `finalize` fails with `MissingFailureReallocationBehavior` (278) or `IncompleteFailureReallocation` (280).
+- The destination bucket address in `--endBehavior` / `--failureReallocation` is only checked at `finalize`, but adding the unlocked bucket first gives you its address from the `Bucket Address` output.
+- `finalize` prints a readable hint for errors 277–280. The Genesis account stays unfinalized; the CLI has no command to change an existing bucket's behaviors, so fix them with the SDK's `setLaunchPoolBucketV2Behaviors` / `setPresaleBucketV2Behaviors`, then finalize again.
+- `mplx genesis create --wizard` is interactive. When not registering on the platform it adds buckets, then a **Route Sale Proceeds** step sends 100% of each sale bucket's proceeds (and, with a threshold, its failed-raise base tokens) to an unlocked bucket you pick; it skips finalize if any sale bucket could not be routed (for example, no unlocked bucket was added). The `bucket add-*` commands have no `--wizard` mode — all flags must be provided explicitly.
 - **Bonding curve** launches have no deposit window — trading starts immediately after creation. Graduation to Raydium CPMM fires automatically when all tokens are sold.
 - **Agent-token launches are retired** — don't pass `--agentAsset` or `--agentSetToken`. metaplex.com no longer offers them, and the Genesis API now refuses `agent` on launch create with a `400`. Existing agent tokens keep working.
 - **`--firstBuyAmount`** is fee-free (no protocol or creator fee) and is executed as part of the launch transaction. Only applies to bonding curve launches.
