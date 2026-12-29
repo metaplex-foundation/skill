@@ -21,7 +21,7 @@ This skill gives your AI coding agent full knowledge of Metaplex programs, CLI c
 ## Operations Supported
 
 **CLI (`mplx`)** — direct execution, no code needed:
-- Register agent identities, delegate/revoke execution
+- Register agent identities, delegate/revoke execution, link Genesis tokens
 - Launch tokens via bonding curve or launchpool
 - Create/update/burn NFTs, collections, fungible tokens
 - Upload assets to Irys storage
@@ -31,7 +31,7 @@ This skill gives your AI coding agent full knowledge of Metaplex programs, CLI c
 - Check balances, airdrop SOL
 
 **Umi SDK** — full programmatic access:
-- Agent Registry: mint agents, register identity, delegate execution
+- Agent Registry: mint agents, register identity, delegate execution, set agent token
 - Genesis Launch API: launchpool and bonding curve launches, creator fees, first buy
 - Bonding curve swap integration: fetch state, lifecycle helpers, quotes, slippage, execute swaps
 - All CLI operations plus: fetch by owner/collection/creator/group, DAS API queries (`digital-asset-standard-api` + `mpl-core-das`), delegates, lock/unlock, print editions, verify/unverify creators and collections, freeze/thaw, soulbound NFTs, plugin management

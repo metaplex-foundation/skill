@@ -4,7 +4,7 @@ Query Solana digital assets via the Metaplex Digital Asset Standard (DAS) API.
 
 > **Prerequisites**: Umi setup — see `./sdk-umi.md`.
 >
-> **Important**: DAS requires a DAS-compatible RPC (Helius, Triton, QuickNode, Shyft, Hello Moon). The default public Solana RPC does **not** support DAS methods.
+> **Important**: DAS requires a DAS-compatible RPC (Helius, QuickNode, Shyft, Hello Moon). The default public Solana RPC does **not** support DAS methods.
 
 ## Which package?
 

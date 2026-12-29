@@ -111,7 +111,7 @@ AgentIdentityV2 (104 bytes) — current version, created by RegisterIdentityV1
 ├── agentToken: OptionalPubkey (32 bytes — Genesis token mint, set via SetAgentTokenV1)
 └── _reserved: [u8; 32]
 
-AgentIdentityV1 (40 bytes) — legacy, auto-upgraded to V2 by SetAgentTokenV1
+AgentIdentityV1 (40 bytes) — legacy, auto-upgraded to V2 by SetAgentTokenV1 (this upgrade fails on devnet and mainnet today, so a V1 identity cannot be linked)
 ├── key: u8 (discriminator)
 ├── bump: u8
 ├── _padding: [u8; 6]
