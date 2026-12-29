@@ -68,6 +68,9 @@ mplx genesis bucket add-presale <GENESIS> --allocation <AMOUNT> --quoteCap <AMOU
   --endBehavior "<UNLOCKED_BUCKET_ADDR>:10000"
 mplx genesis bucket fetch <GENESIS> --bucketIndex <N> --type <TYPE>
 
+# Fix the behaviors of an existing launch pool or presale bucket (before finalize; replaces all of them)
+mplx genesis bucket set-behaviors <GENESIS> --bucket <BUCKET_ADDR> --endBehavior "<UNLOCKED_BUCKET_ADDR>:10000"
+
 # Finalize (irreversible)
 mplx genesis finalize <GENESIS>
 
@@ -272,6 +275,16 @@ Fixed-price allocation: price = quoteCap / allocation.
 | `--claimEnd` | - | No | Year 2100 | Unix timestamp |
 | `--minimumDeposit` | - | No | - | Min deposit per transaction |
 | `--depositLimit` | - | No | - | Max deposit per user |
+
+### `mplx genesis bucket set-behaviors <GENESIS>`
+
+Sets the behaviors of an existing launch pool or presale bucket, before `finalize` only. Use it when `add-launch-pool` / `add-presale` created the bucket but failed to set its behaviors, or when they are wrong. It **replaces all** behaviors on the bucket, so pass the full set.
+
+| Flag | Short | Required | Default | Description |
+|------|-------|----------|---------|-------------|
+| `--bucket` | - | Yes | - | Address of the launch pool or presale bucket (not its index) |
+| `--endBehavior` | - | Yes | - | Same format and rules as `add-launch-pool`. **Must total exactly 10000** |
+| `--failureReallocation` | - | If the bucket has a threshold | - | Same format and rules as `add-launch-pool`. **Must total exactly 10000** |
 
 ### `mplx genesis bucket add-unlocked <GENESIS>`
 
@@ -525,10 +538,12 @@ mplx genesis claim-unlocked <GENESIS>
 - **`finalize` requires 100% supply allocation** — add unlocked buckets for any remainder.
 - **`claimStart` must be strictly after `depositEnd`** — setting them equal causes an error.
 - **`--endBehavior` is required on both `add-launch-pool` and `add-presale`**, and its percentages must total exactly 10000. The CLI rejects the command before sending a transaction otherwise. Since Genesis `release/genesis@0.42.1`, `finalize` refuses a launch pool or presale whose quote routing doesn't total 10000 (`IncompleteQuoteRouting`, 277).
-- **`--minimumQuoteTokenThreshold` requires `--failureReallocation <bucketAddress>:<bps>`** totalling exactly 10000 (base tokens of a failed raise go there, usually an unlocked bucket). Without it `finalize` fails with `MissingFailureReallocationBehavior` (278) or `IncompleteFailureReallocation` (280).
-- The destination bucket address in `--endBehavior` / `--failureReallocation` is only checked at `finalize`, but adding the unlocked bucket first gives you its address from the `Bucket Address` output.
-- `finalize` prints a readable hint for errors 277–280. The Genesis account stays unfinalized; the CLI has no command to change an existing bucket's behaviors, so fix them with the SDK's `setLaunchPoolBucketV2Behaviors` / `setPresaleBucketV2Behaviors`, then finalize again.
-- `mplx genesis create --wizard` is interactive. When not registering on the platform it adds buckets, then a **Route Sale Proceeds** step sends 100% of each sale bucket's proceeds (and, with a threshold, its failed-raise base tokens) to an unlocked bucket you pick; it skips finalize if any sale bucket could not be routed (for example, no unlocked bucket was added). The `bucket add-*` commands have no `--wizard` mode — all flags must be provided explicitly.
+- **`--minimumQuoteTokenThreshold` requires `--failureReallocation <bucketAddress>:<bps>`** totalling exactly 10000 (base tokens of a failed raise go there). Without it `finalize` fails with `MissingFailureReallocationBehavior` (278) or `IncompleteFailureReallocation` (280).
+- **Behavior destinations must be buckets of the same Genesis account**: an unlocked (or Raydium) bucket for `--endBehavior`, an unlocked bucket for `--failureReallocation`. The CLI checks this before sending a transaction. A destination that doesn't exist yet only gives a warning, but it must exist before `finalize`. Add the unlocked bucket first and use the `Bucket Address` it prints.
+- **Fixing behaviors**: `finalize` prints a readable hint for errors 269 (`InvalidBehaviorDestination`) and 277–280, and the Genesis account stays unfinalized. Fix the bucket with `genesis bucket set-behaviors`, then finalize again. The exception is 279 (`MissingCancelReallocationBehavior`, claim schedule buckets), which needs the SDK's `setClaimScheduleBucketV2Behaviors`.
+- **Bucket created, but a later step failed**: don't add the bucket again. If setting behaviors failed, run the `set-behaviors` command the CLI prints. If a launch pool's optional settings failed (threshold, deposit limit and so on), the CLI can't add them to an existing bucket, and finalizing locks the launch without them.
+- **Printed retry commands** repeat the `--config`, `--keypair`, `--payer` and `--rpc` flags you passed. An RPC URL that may hold an API key is printed as `<YOUR_RPC_URL>`. Replace that, and any other `<...>` placeholder, with the real value before running the command.
+- `mplx genesis create --wizard` is interactive. When not registering on the platform it adds buckets, then a **Route Sale Proceeds** step sends 100% of each sale bucket's proceeds (and, with a threshold, its failed-raise base tokens) to an unlocked bucket you pick. It refuses "Done" while there is a launch pool or presale but no unlocked bucket. If routing a bucket fails, it prints a `set-behaviors` command and skips finalize. The `bucket` commands have no `--wizard` mode — all flags must be provided explicitly.
 - **Bonding curve** launches have no deposit window — trading starts immediately after creation. Graduation to Raydium CPMM fires automatically when all tokens are sold.
 - **Agent-token launches are retired** — don't pass `--agentAsset` or `--agentSetToken`. metaplex.com no longer offers them, and the Genesis API now refuses `agent` on launch create with a `400`. Existing agent tokens keep working.
 - **`--firstBuyAmount`** is fee-free (no protocol or creator fee) and is executed as part of the launch transaction. Only applies to bonding curve launches.
