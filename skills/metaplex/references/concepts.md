@@ -291,6 +291,8 @@ Available end behavior types:
 - `SendStartPrice` — Send the starting price (SOL) to a destination bucket
 - `ReallocateBaseTokensOnFailure` — On minimum threshold failure, move tokens to another bucket
 
+`finalizeV2` refuses a LaunchPool, Presale or BondingCurve bucket whose `SendQuoteTokenPercentage` behaviors don't total exactly 10000 bps (`IncompleteQuoteRouting`, 277). With none at all, the error is `LaunchPoolMissingGraduationBehavior` (182), `PresaleMissingGraduationBehavior` (246) or `BondingCurveMissingGraduationBehavior` (209). It also refuses a LaunchPool or Presale with a `MinimumQuoteTokenThreshold` whose `ReallocateBaseTokensOnFailure` behaviors don't total exactly 10000 bps (`MissingFailureReallocationBehavior` 278, `IncompleteFailureReallocation` 280).
+
 ### Claim Schedules
 
 Buckets can have claim schedules that control when users can claim tokens:
