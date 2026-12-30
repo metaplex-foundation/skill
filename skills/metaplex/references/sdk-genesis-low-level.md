@@ -624,7 +624,7 @@ await addPresaleBucketV2(umi, {
   allowlist: {
     enabled: true,
     merkleTreeHeight: treeHeight,
-    padding: Array(3).fill(0),
+    padding: Array(6).fill(0),
     merkleRoot: root,
     endTime: allowlistEndTimestamp,   // When allowlist restriction expires (open to all after)
     quoteCap: 0n,                     // Per-address SOL cap (0 = no per-address cap)
