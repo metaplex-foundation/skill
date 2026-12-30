@@ -143,6 +143,18 @@ await setLaunchPoolBucketV2Behaviors(umi, {
 - `Allowlist` — `{ merkleTreeHeight, merkleRoot, endTime, quoteCap }`
 - `ClaimSchedule` — `createClaimSchedule({ startTime, endTime, period, cliffTime?, cliffAmountBps? })`
 
+⚠️ A bucket with `MinimumQuoteTokenThreshold` also needs `ReallocateBaseTokensOnFailure` behaviors totalling exactly 10000 bps, or `finalizeV2` fails. Add them to the same `endBehaviors` array, because each set-behaviors call replaces all behaviors on the bucket:
+
+```typescript
+{
+  __kind: 'ReallocateBaseTokensOnFailure',
+  padding: Array(4).fill(0),
+  destinationBucket: unlockedBucket,  // must be an unlocked bucket
+  percentageBps: 10000,
+  processed: false,
+}
+```
+
 ---
 
 ## Add Unlocked Bucket (Team/Treasury)
@@ -167,11 +179,24 @@ await addUnlockedBucketV2(umi, {
 ```typescript
 import { finalizeV2 } from '@metaplex-foundation/genesis';
 
+// Pass every bucket you added, and only those. This example has two.
+const buckets = [launchPoolBucket, unlockedBucket];
+
 await finalizeV2(umi, {
   baseMint: baseMint.publicKey,
   genesisAccount,
-}).sendAndConfirm(umi);
+})
+  .addRemainingAccounts(
+    buckets.map((pubkey) => ({ pubkey, isSigner: false, isWritable: false }))
+  )
+  .sendAndConfirm(umi);
 ```
+
+`finalizeV2` fails unless:
+- the bucket allocations add up to the total supply
+- every launch pool, presale and bonding curve bucket has `SendQuoteTokenPercentage` behaviors totalling exactly 10000 bps, sent to unlocked or Raydium buckets of this Genesis account
+- every bucket with a minimum quote token threshold has `ReallocateBaseTokensOnFailure` behaviors totalling exactly 10000 bps, sent to unlocked buckets
+- every Raydium bucket gets both `SendQuoteTokenPercentage` and `SendStartPrice` from the same sale bucket
 
 ⚠️ **Finalization is irreversible.** No more buckets can be added after this.
 
@@ -302,13 +327,20 @@ Fixed-price allocation: price = quoteCap / allocation. First-come-first-served.
 **Setup for the following examples** (Presale, Bonding Curve, Streamflow):
 
 ```typescript
+import { findUnlockedBucketV2Pda } from '@metaplex-foundation/genesis';
+
+// Receives the sale proceeds. Create it with addUnlockedBucketV2 (see above) before finalizing.
+const [unlockedBucket] = findUnlockedBucketV2Pda(umi, {
+  genesisAccount,
+  bucketIndex: 0,
+});
+
 const now = BigInt(Math.floor(Date.now() / 1000));
 const depositStart = now;
 const depositEnd = now + 86400n;           // 1 day
 const claimStart = now + 86400n * 3n;      // 3 days
 const claimEnd = now + 86400n * 7n;        // 7 days
 const startTime = now;
-const endTime = now + 86400n;
 const graduationTime = now + 86400n * 2n;  // 2 days
 const teamWallet = umi.identity.publicKey;
 const lockStart = now;
@@ -319,6 +351,7 @@ const cliffDuration = 86400n * 7n;         // 7 days
 ```typescript
 import {
   addPresaleBucketV2,
+  setPresaleBucketV2Behaviors,
   findPresaleBucketV2Pda,
   createTimeAbsoluteCondition,
 } from '@metaplex-foundation/genesis';
@@ -338,7 +371,22 @@ await addPresaleBucketV2(umi, {
   depositEndCondition: createTimeAbsoluteCondition(depositEnd),
   claimStartCondition: createTimeAbsoluteCondition(claimStart),
   claimEndCondition: createTimeAbsoluteCondition(claimEnd),
-  endBehaviors: [],
+}).sendAndConfirm(umi);
+
+// Required before finalizing. Set in its own transaction: with both in one, it is over the size limit.
+await setPresaleBucketV2Behaviors(umi, {
+  genesisAccount,
+  bucket: presaleBucket,
+  padding: Array(3).fill(0),
+  endBehaviors: [
+    {
+      __kind: 'SendQuoteTokenPercentage',
+      padding: Array(4).fill(0),
+      destinationBucket: unlockedBucket,
+      percentageBps: 10000,  // 100% (required: must total exactly 10000)
+      processed: false,
+    },
+  ],
 }).sendAndConfirm(umi);
 ```
 
@@ -374,6 +422,7 @@ import {
   addConstantProductBondingCurveBucketV2,
   findBondingCurveBucketV2Pda,
   createTimeAbsoluteCondition,
+  createTriggeredCondition,
 } from '@metaplex-foundation/genesis';
 
 const [bondingCurveBucket] = findBondingCurveBucketV2Pda(umi, {
@@ -385,12 +434,19 @@ await addConstantProductBondingCurveBucketV2(umi, {
   genesisAccount,
   baseMint: baseMint.publicKey,
   baseTokenAllocation: 300_000_000_000_000n,
-  paused: false,
   swapStartCondition: createTimeAbsoluteCondition(startTime),
-  swapEndCondition: createTimeAbsoluteCondition(endTime),
+  swapEndCondition: createTriggeredCondition(),  // ends at sell-out; a time-based end is rejected
   virtualSol: 30_000_000_000n,       // 30 SOL virtual reserve
   virtualTokens: 300_000_000_000n,    // Virtual token reserve
-  endBehaviors: [],
+  endBehaviors: [
+    {
+      __kind: 'SendQuoteTokenPercentage',
+      padding: Array(4).fill(0),
+      destinationBucket: unlockedBucket,
+      percentageBps: 10000,  // 100% (required: must total exactly 10000)
+      processed: false,
+    },
+  ],
 }).sendAndConfirm(umi);
 ```
 
@@ -433,6 +489,7 @@ import {
   graduateToRaydiumCpmmV2,
   findRaydiumCpmmBucketV2Pda,
   deriveRaydiumPDAsV2,
+  setLaunchPoolBucketV2Behaviors,
   createNeverClaimSchedule,
   createTimeAbsoluteCondition,
 } from '@metaplex-foundation/genesis';
@@ -449,10 +506,33 @@ await addRaydiumCpmmBucketV2(umi, {
   baseTokenAllocation: 200_000_000_000_000n,
   startCondition: createTimeAbsoluteCondition(graduationTime),
   lpLockSchedule: createNeverClaimSchedule(),  // Lock LP tokens forever
-  endBehaviors: [],
+  endBehaviors: [],  // Empty is correct here: a Raydium bucket raises no quote tokens
 }).sendAndConfirm(umi);
 
-// Step 2: Graduate (after deposit period + transition)
+// Step 2: Before finalizing, send the launch pool's proceeds and price to the Raydium bucket.
+// This replaces all behaviors already set on the launch pool.
+await setLaunchPoolBucketV2Behaviors(umi, {
+  genesisAccount,
+  bucket: launchPoolBucket,
+  padding: Array(3).fill(0),
+  endBehaviors: [
+    {
+      __kind: 'SendQuoteTokenPercentage',
+      padding: Array(4).fill(0),
+      destinationBucket: raydiumBucket,
+      percentageBps: 10000,  // 100% (required: must total exactly 10000)
+      processed: false,
+    },
+    {
+      __kind: 'SendStartPrice',  // required for every Raydium bucket
+      padding: Array(6).fill(0),
+      destinationBucket: raydiumBucket,
+      processed: false,
+    },
+  ],
+}).sendAndConfirm(umi);
+
+// Step 3: Graduate (after deposit period + transition)
 const raydiumAccounts = deriveRaydiumPDAsV2(umi, baseMint.publicKey, {
   env: 'devnet',  // or 'mainnet'
 });

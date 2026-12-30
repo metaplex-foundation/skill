@@ -251,7 +251,7 @@ Pro-rata allocation: users deposit SOL, receive tokens proportionally. Internall
 | `--endBehavior` | - | Yes | - | Where raised quote tokens go: `<bucketAddress>:<percentageBps>` (repeatable, 10000 = 100%, each value 1–10000). **Must total exactly 10000** |
 | `--minimumDeposit` | - | No | - | Min deposit per transaction (base units) |
 | `--depositLimit` | - | No | - | Max deposit per user (base units) |
-| `--minimumQuoteTokenThreshold` | - | No | - | Min total deposits for bucket to succeed. **Requires `--failureReallocation`** |
+| `--minimumQuoteTokenThreshold` | - | No | - | Min total deposits for bucket to succeed (quote token base units). **Requires `--failureReallocation`** |
 | `--failureReallocation` | - | With threshold | - | Where base tokens go if the raise fails: `<bucketAddress>:<percentageBps>` (repeatable, each value 1–10000). **Must total exactly 10000**. Required with `--minimumQuoteTokenThreshold` |
 | `--depositPenalty` | - | No | - | JSON: `{"slopeBps":0,"interceptBps":200,"maxBps":200,"startTime":0,"endTime":0}` |
 | `--withdrawPenalty` | - | No | - | Same JSON format as depositPenalty |
@@ -473,6 +473,16 @@ mplx genesis bucket add-launch-pool <GENESIS> \
   --claimStart <CLAIM_START_TS> --claimEnd <CLAIM_END_TS> \
   --endBehavior "<UNLOCKED_BUCKET_ADDR>:10000"
 
+#    Or, instead of step 3's command, with a minimum raise of 200 SOL (200000000000 lamports).
+#    If deposits stay below it, depositors get refunds and the tokens go to the unlocked bucket.
+mplx genesis bucket add-launch-pool <GENESIS> \
+  --allocation 800000000000000 --bucketIndex 1 \
+  --depositStart <DEPOSIT_START_TS> --depositEnd <DEPOSIT_END_TS> \
+  --claimStart <CLAIM_START_TS> --claimEnd <CLAIM_END_TS> \
+  --endBehavior "<UNLOCKED_BUCKET_ADDR>:10000" \
+  --minimumQuoteTokenThreshold 200000000000 \
+  --failureReallocation "<UNLOCKED_BUCKET_ADDR>:10000"
+
 # 4. Finalize (irreversible — requires 100% supply allocated)
 mplx genesis finalize <GENESIS>
 
@@ -537,10 +547,10 @@ mplx genesis claim-unlocked <GENESIS>
 - Cannot add buckets after `finalize`. `finalize` and `revoke` are **irreversible**.
 - **`finalize` requires 100% supply allocation** — add unlocked buckets for any remainder.
 - **`claimStart` must be strictly after `depositEnd`** — setting them equal causes an error.
-- **`--endBehavior` is required on both `add-launch-pool` and `add-presale`**, and its percentages must total exactly 10000. The CLI rejects the command before sending a transaction otherwise. Since Genesis `release/genesis@0.42.1`, `finalize` refuses a launch pool or presale whose quote routing doesn't total 10000 (`IncompleteQuoteRouting`, 277).
+- **`--endBehavior` is required on both `add-launch-pool` and `add-presale`**, and its percentages must total exactly 10000. The CLI rejects the command before sending a transaction otherwise. `finalize` refuses a launch pool or presale whose quote routing doesn't total 10000 (`IncompleteQuoteRouting`, 277).
 - **`--minimumQuoteTokenThreshold` requires `--failureReallocation <bucketAddress>:<bps>`** totalling exactly 10000 (base tokens of a failed raise go there). Without it `finalize` fails with `MissingFailureReallocationBehavior` (278) or `IncompleteFailureReallocation` (280).
 - **Behavior destinations must be buckets of the same Genesis account**: an unlocked (or Raydium) bucket for `--endBehavior`, an unlocked bucket for `--failureReallocation`. The CLI checks this before sending a transaction. A destination that doesn't exist yet only gives a warning, but it must exist before `finalize`. Add the unlocked bucket first and use the `Bucket Address` it prints.
-- **Fixing behaviors**: `finalize` prints a readable hint for errors 269 (`InvalidBehaviorDestination`) and 277–280, and the Genesis account stays unfinalized. Fix the bucket with `genesis bucket set-behaviors`, then finalize again. The exception is 279 (`MissingCancelReallocationBehavior`, claim schedule buckets), which needs the SDK's `setClaimScheduleBucketV2Behaviors`.
+- **Fixing behaviors**: `finalize` prints a readable hint for errors 269 (`InvalidBehaviorDestination`) and 277–280, and the Genesis account stays unfinalized. A bucket with no behaviors at all fails with `LaunchPoolMissingGraduationBehavior` (182) or `PresaleMissingGraduationBehavior` (246) instead, without a hint. Fix the bucket with `genesis bucket set-behaviors`, then finalize again. The exception is 279 (`MissingCancelReallocationBehavior`, claim schedule buckets), which needs the SDK's `setClaimScheduleBucketV2Behaviors`.
 - **Bucket created, but a later step failed**: don't add the bucket again. If setting behaviors failed, run the `set-behaviors` command the CLI prints. If a launch pool's optional settings failed (threshold, deposit limit and so on), the CLI can't add them to an existing bucket, and finalizing locks the launch without them.
 - **Printed retry commands** repeat the `--config`, `--keypair`, `--payer` and `--rpc` flags you passed. An RPC URL that may hold an API key is printed as `<YOUR_RPC_URL>`. Replace that, and any other `<...>` placeholder, with the real value before running the command.
 - `mplx genesis create --wizard` is interactive. When not registering on the platform it adds buckets, then a **Route Sale Proceeds** step sends 100% of each sale bucket's proceeds (and, with a threshold, its failed-raise base tokens) to an unlocked bucket you pick. It refuses "Done" while there is a launch pool or presale but no unlocked bucket. If routing a bucket fails, it prints a `set-behaviors` command and skips finalize. The `bucket` commands have no `--wizard` mode — all flags must be provided explicitly.
